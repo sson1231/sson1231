@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교회 찬양제 현장 투표 & 실시간 집계</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Noto Serif KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                        serif: ['"Noto Serif KR"', 'serif'],
+                    },
+                    colors: {
+                        grace: {
+                            50: '#fdfbf7',
+                            100: '#f8f3e8',
+                            200: '#efe3cb',
+                            300: '#e2cba3',
+                            400: '#d3ae76',
+                            500: '#c5934e',
+                            600: '#b37a3d',
+                            700: '#946033',
+                            800: '#794e2e',
+                            900: '#634128',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fdfbf7;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e2cba3;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #c5934e;
+        }
+        .progress-bar-fill {
+            transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-grace-50 text-stone-800 font-sans min-h-screen flex flex-col selection:bg-amber-200 selection:text-amber-900">
+
+    <!-- 상단 네비게이션 헤더 -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-grace-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- 로고 및 행사명 -->
+            <div class="flex items-center gap-2.5 overflow-hidden">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i data-lucide="music" class="w-5 h-5"></i>
+                </div>
+                <div class="truncate">
+                    <h1 id="header-event-title" class="font-serif font-bold text-base sm:text-lg text-stone-900 truncate">은혜의 밤 찬양제</h1>
+                    <p id="header-event-subtitle" class="text-[11px] sm:text-xs text-stone-500 truncate hidden sm:block">하나님께 올려드리는 기쁨의 찬양</p>
+                </div>
+            </div>
+
+            <!-- 탭 전환 및 QR코드 버튼 -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openQrModal()" title="현장 투표 QR코드 띄우기" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-amber-600"></i>
+                    <span class="hidden md:inline">투표 QR코드</span>
+                </button>
+
+                <nav class="flex items-center bg-grace-100 p-1 rounded-xl border border-grace-200">
+                    <button onclick="switchTab('vote')" id="tab-btn-vote" class="tab-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-amber-700 shadow-sm">
+                        <i data-lucide="vote" class="w-4 h-4"></i>
+                        <span>현장 투표</span>
+                    </button>
+                    <button onclick="switchTab('board')" id="tab-btn-board" class="tab-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-stone-600 hover:text-stone-900">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        <span>실시간 전광판</span>
+                    </button>
+                    <button onclick="switchTab('admin')" id="tab-btn-admin" class="tab-btn flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-stone-600 hover:text-stone-900">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span>팀 관리</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- ==========================================
+             1. 현장 투표 화면 (참가자용)
+        =========================================== -->
+        <section id="view-vote" class="space-y-6">
+            <!-- 상단 안내 배너 -->
+            <div class="bg-gradient-to-r from-amber-600 via-amber-500 to-orange-500 rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+                <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1.5">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-medium">
+                            <span id="vote-status-dot" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                            <span id="vote-status-badge">투표 진행 중</span>
+                        </div>
+                        <h2 id="vote-hero-title" class="font-serif text-2xl sm:text-3xl font-bold tracking-tight">은혜의 밤 찬양제 현장 투표</h2>
+                        <p id="vote-hero-desc" class="text-amber-50 text-sm sm:text-base max-w-xl">
+                            각 팀의 찬양 무대를 감상하신 후 <strong>'은혜받았다'</strong> 또는 <strong>'아쉽다'</strong>로 마음을 표현해 주세요!
+                        </p>
+                    </div>
+                    <!-- 내 참여 현황 요약 카드 -->
+                    <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-xl p-4 shrink-0 min-w-[175px]">
+                        <div class="text-xs text-amber-100 font-medium mb-1">나의 팀별 투표 현황</div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="my-vote-used" class="text-2xl font-extrabold">0</span>
+                            <span class="text-sm text-amber-100">/ <span id="my-vote-total-teams">0</span>팀 참여</span>
+                        </div>
+                        <div id="my-voted-summary-text" class="text-[11px] text-amber-100 mt-1">
+                            팀별로 1회씩 평가할 수 있습니다
+                        </div>
+                    </div>
+                </div>
+                <div class="absolute -right-10 -bottom-10 w-48 h-48 rounded-full bg-white/10 pointer-events-none"></div>
+                <div class="absolute right-24 -top-12 w-32 h-32 rounded-full bg-white/10 pointer-events-none"></div>
+            </div>
+
+            <!-- 투표 대기/마감 알림 배너 -->
+            <div id="vote-closed-alert" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-5 flex items-center gap-3 text-rose-800">
+                <i id="vote-alert-icon" data-lucide="lock" class="w-6 h-6 text-rose-600 shrink-0"></i>
+                <div>
+                    <h3 id="vote-closed-title" class="font-bold text-sm sm:text-base">현재 현장 투표가 마감되었습니다</h3>
+                    <p id="vote-closed-desc" class="text-xs sm:text-sm text-rose-600 mt-0.5">'실시간 전광판' 탭에서 최종 집계 결과를 확인하실 수 있습니다.</p>
+                </div>
+            </div>
+
+            <!-- 참가 팀 카드 그리드 -->
+            <div id="vote-teams-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <!-- 등록된 팀이 없을 때 빈 상태 안내 -->
+            <div id="vote-empty-state" class="hidden bg-white border border-grace-200 rounded-2xl p-12 text-center space-y-3">
+                <div class="w-14 h-14 rounded-full bg-grace-100 text-amber-600 flex items-center justify-center mx-auto">
+                    <i data-lucide="users" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-bold text-lg text-stone-800">아직 등록된 참가 팀이 없습니다</h3>
+                <p class="text-sm text-stone-500 max-w-md mx-auto">
+                    참가 신청이 접수되는 대로 상단의 <strong>[팀 관리]</strong> 메뉴에서 팀을 추가해 주세요.
+                </p>
+                <button onclick="switchTab('admin')" class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-xl transition-colors mt-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>팀 관리로 이동하기</span>
+                </button>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             2. 실시간 전광판 (프로젝터 송출용)
+        =========================================== -->
+        <section id="view-board" class="hidden space-y-6">
+            <div class="bg-stone-950 text-white rounded-2xl p-5 sm:p-8 shadow-2xl border border-stone-800">
+                <!-- 전광판 상단 헤더 바 -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-stone-800">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="board-live-indicator" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse-soft"></span>
+                                LIVE 실시간 집계 중
+                            </span>
+                            <span id="board-last-updated" class="text-xs text-stone-400">방금 업데이트됨</span>
+                            <span class="text-xs text-stone-500 hidden sm:inline">• 정렬 기준: '은혜받았다' 득표순</span>
+                        </div>
+                        <h2 id="board-title" class="font-serif text-2xl sm:text-3xl font-bold text-amber-300 tracking-tight">은혜의 밤 찬양제 실시간 집계</h2>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 flex-wrap justify-end">
+                        <!-- 총 누적 참여 투표수 카운터 -->
+                        <div class="bg-stone-900 border border-stone-700 rounded-xl px-4 py-2.5 text-right">
+                            <div class="text-[11px] text-stone-400 font-medium">총 누적 투표 참여</div>
+                            <div class="flex items-baseline justify-end gap-1 mt-0.5">
+                                <span id="board-total-votes" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">0</span>
+                                <span class="text-xs sm:text-sm text-amber-400 font-semibold">건</span>
+                            </div>
+                        </div>
+
+                        <!-- 블라인드 모드 토글 버튼 -->
+                        <button onclick="toggleBlindMode()" id="btn-blind-mode" title="결과 발표 전 득표수 숨기기" class="p-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white border border-stone-700 transition-colors flex items-center gap-1.5 text-xs font-semibold">
+                            <i id="icon-blind-mode" data-lucide="eye" class="w-5 h-5"></i>
+                            <span id="text-blind-mode">득표 숨기기</span>
+                        </button>
+
+                        <!-- QR코드 크게 띄우기 버튼 -->
+                <button onclick="openQrModal()" title="현장 투표 QR코드 띄우기" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-amber-600"></i>
+                    <span class="hidden md:inline">투표 QR코드</span>
+                </button>
+
+                <nav class="flex items-center bg-grace-100 p-1 rounded-xl border border-grace-200">
+                        <button onclick="toggleFullscreen()" title="프로젝터 전체화면" class="p-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white border border-stone-700 transition-colors flex items-center justify-center">
+                            <i data-lucide="maximize" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 범례 안내 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-stone-400">
+                    <div class="flex items-center gap-4">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+                            <span class="w-3 h-3 rounded-sm bg-gradient-to-r from-amber-400 to-orange-500 inline-block"></span>
+                            은혜받았다
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+                            <span class="w-3 h-3 rounded-sm bg-slate-500 inline-block"></span>
+                            아쉽다
+                        </span>
+                    </div>
+                    <div class="text-[11px] text-stone-500">각 팀별 총 참여 대비 비율(%)이 실시간 게이지로 표시됩니다</div>
+                </div>
+
+                <!-- 순위 리스트 컨테이너 -->
+                <div id="board-ranking-list" class="mt-4 space-y-4">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+
+                <!-- 전광판 빈 상태 -->
+                <div id="board-empty-state" class="hidden py-16 text-center text-stone-400 space-y-2">
+                    <i data-lucide="bar-chart-2" class="w-12 h-12 mx-auto text-stone-600"></i>
+                    <p class="text-base font-medium">표시할 참가 팀 데이터가 없습니다.</p>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             3. 팀 관리 패널 (관리자 모드)
+        =========================================== -->
+        <section id="view-admin" class="hidden space-y-6">
+            
+            <!-- 관리자 PIN 잠금 화면 -->
+            <div id="admin-lock-screen" class="max-w-md mx-auto bg-white border border-grace-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center space-y-5 my-8">
+                <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+                    <i data-lucide="shield-check" class="w-7 h-7"></i>
+                </div>
+                <div class="space-y-1">
+                    <h2 class="text-xl font-bold text-stone-900">관리자 인증</h2>
+                    <p class="text-sm text-stone-500">참가 팀 관리 및 투표 설정을 위해 PIN 번호를 입력하세요.<br><span class="text-xs text-amber-700">(초기 기본 비밀번호: <strong>1234</strong>)</span></p>
+                </div>
+                <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+                    <input type="password" id="admin-pin-input" maxlength="8" placeholder="PIN 번호 입력 (예: 1234)" required
+                        class="w-full text-center text-lg tracking-widest font-bold px-4 py-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                    <p id="admin-pin-error" class="hidden text-xs text-rose-600 font-medium">비밀번호가 일치하지 않습니다.</p>
+                    <button type="submit" class="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl transition-colors shadow-sm">
+                        관리자 모드 열기
+                    </button>
+                </form>
+            </div>
+
+            <!-- 관리자 메인 대시보드 -->
+            <div id="admin-dashboard" class="hidden space-y-6">
+                
+                <!-- 상단 컨트롤 바 -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    
+                    <!-- 1) 행사 기본 설정 및 PIN 변경 -->
+                    <div class="lg:col-span-2 bg-white border border-grace-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2">
+                                <i data-lucide="sliders" class="w-5 h-5 text-amber-600"></i>
+                                <span>찬양제 기본 설정</span>
+                            </h3>
+                            <button onclick="lockAdmin()" class="text-xs text-stone-500 hover:text-stone-800 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100">
+                                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                <span>잠금</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">찬양제 행사명</label>
+                                <input type="text" id="setting-event-title" onchange="saveSettings()" placeholder="예: 2026 전교인 찬양제"
+                                    class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">부제 / 안내 문구</label>
+                                <input type="text" id="setting-event-subtitle" onchange="saveSettings()" placeholder="예: 하나님께 올려드리는 기쁨의 찬양"
+                                    class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">관리자 PIN 변경</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="setting-admin-pin" maxlength="8" placeholder="새 PIN 입력 (4자리 이상)"
+                                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                    <button onclick="updateAdminPin()" class="px-3.5 py-2 bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold rounded-xl shrink-0">
+                                        변경
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">내 기기 테스트 투표 기록 초기화</label>
+                                <button onclick="resetMyLocalDeviceVotes()" class="w-full px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5 border border-stone-200">
+                                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                                    <span>현재 스마트폰 투표 잠금 해제 (테스트용)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2) 투표 진행 상태 및 데이터 백업/초기화 -->
+                    <div class="bg-white border border-grace-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+                        <div class="space-y-3">
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2">
+                                <i data-lucide="radio" class="w-5 h-5 text-amber-600"></i>
+                                <span>투표 상태 제어</span>
+                            </h3>
+                            
+                            <div class="p-3.5 rounded-xl bg-grace-50 border border-grace-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span id="admin-status-label" class="font-bold text-sm text-emerald-700">투표 진행 중 (활성)</span>
+                                    <span id="cloud-sync-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">실시간 동기화됨</span>
+                                </div>
+                                <select id="setting-voting-status" onchange="changeVotingStatus()"
+                                    class="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-stone-300 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                    <option value="open">🟢 투표 진행 중 (성도 투표 가능)</option>
+                                    <option value="ready">🟡 투표 준비 중 (팀 목록만 공개)</option>
+                                    <option value="closed">🔴 투표 마감됨 (결과 집계 완료)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 데이터 관리 버튼 그룹 -->
+                        <div class="space-y-2 pt-2 border-t border-stone-100">
+                            <div class="text-xs font-semibold text-stone-500">전체 데이터 관리</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="confirmAction('resetAllVotes')" class="flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold rounded-xl transition-colors">
+                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                    <span>전체 득표 초기화</span>
+                                </button>
+                                <button onclick="confirmAction('loadSample')" class="flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold rounded-xl transition-colors">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                    <span>샘플 팀 채우기</span>
+                                </button>
+                                <button onclick="exportDataJSON()" class="flex items-center justify-center gap-1.5 px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                    <span>JSON 백업</span>
+                                </button>
+                                <label class="flex items-center justify-center gap-1.5 px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                    <span>JSON 복원</span>
+                                    <input type="file" id="import-json-input" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 참가 팀 추가 폼 & 등록된 팀 목록 -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- 새 참가 팀 등록 / 수정 폼 -->
+                    <div class="bg-white border border-grace-200 rounded-2xl p-5 sm:p-6 shadow-sm h-fit">
+                        <h3 id="form-panel-title" class="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2 mb-4">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-amber-600"></i>
+                            <span>새 참가 팀 추가</span>
+                        </h3>
+                        
+                        <form id="team-form" onsubmit="handleTeamSubmit(event)" class="space-y-3.5">
+                            <input type="hidden" id="edit-team-id" value="">
+                            
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">순서 번호 *</label>
+                                    <input type="number" id="team-number" min="1" max="99" required placeholder="1"
+                                        class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                </div>
+                                <div class="col-span-2">
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">팀명 (부서/목장) *</label>
+                                    <input type="text" id="team-name" required placeholder="예: 청년부 루디아 찬양팀"
+                                        class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">찬양 곡명 *</label>
+                                <input type="text" id="team-song" required placeholder="예: 주의 은혜라 / 은혜"
+                                    class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">팀 소개 및 기도제목</label>
+                                <textarea id="team-desc" rows="3" placeholder="예: 청년들이 한마음으로 준비한 찬양입니다. 함께 은혜 나누길 소망합니다!"
+                                    class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:outline-none resize-none"></textarea>
+                            </div>
+
+                            <div class="flex gap-2 pt-2">
+                                <button type="submit" id="team-submit-btn" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm">
+                                    팀 등록하기
+                                </button>
+                                <button type="button" id="team-cancel-edit-btn" onclick="cancelEditTeam()" class="hidden px-4 py-2.5 bg-stone-200 hover:bg-stone-300 text-stone-700 text-sm font-semibold rounded-xl transition-colors">
+                                    취소
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 등록된 참가 팀 관리 리스트 -->
+                    <div class="lg:col-span-2 bg-white border border-grace-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2">
+                                <i data-lucide="list-ordered" class="w-5 h-5 text-amber-600"></i>
+                                <span>등록된 참가 팀 목록 (<span id="admin-team-count">0</span>팀)</span>
+                            </h3>
+                            <button onclick="confirmAction('clearAllTeams')" class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-medium transition-colors">
+                                전체 팀 비우기
+                            </button>
+                        </div>
+
+                        <div id="admin-teams-list" class="space-y-3">
+                            <!-- JS로 동적 렌더링 -->
+                        </div>
+
+                        <div id="admin-empty-state" class="hidden py-12 text-center border-2 border-dashed border-stone-200 rounded-xl space-y-2">
+                            <p class="text-sm font-medium text-stone-500">아직 등록된 참가 팀이 없습니다.</p>
+                            <p class="text-xs text-stone-400">왼쪽 폼에서 새로운 참가 팀을 등록하거나 상단의 '샘플 팀 채우기'를 눌러보세요.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 하단 푸터 -->
+    <footer class="border-t border-grace-200 bg-white/60 py-5 text-center text-xs text-stone-500">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>✝ 모든 영광을 하나님께 올려드립니다</span>
+            <span id="footer-sync-status">모든 기기와 실시간으로 투표 결과가 동기화됩니다.</span>
+        </div>
+    </footer>
+
+    <!-- ==========================================
+         현장 투표 접속용 QR코드 모달 (전광판/인쇄용)
+    =========================================== -->
+    <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/80 backdrop-blur-xs overflow-y-auto">
+        <div id="qr-modal-card" class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl border border-grace-200 text-center space-y-4 relative my-auto transition-all">
+            <button onclick="closeQrModal()" class="absolute top-4 right-4 p-2 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="space-y-1">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                    <span>스마트폰 카메라로 스캔하세요</span>
+                </span>
+                <h3 id="qr-modal-title" class="font-serif text-xl sm:text-2xl font-bold text-stone-900 pt-1">은혜의 밤 찬양제 현장 투표</h3>
+                <p class="text-xs sm:text-sm text-stone-500">QR코드를 찍으면 별도 앱 설치 없이 현장 투표 화면으로 연결됩니다.</p>
+            </div>
+
+            <!-- 로컬 파일 / localhost 환경 경고 배너 -->
+            <div id="qr-env-warning" class="hidden text-left rounded-2xl p-3.5 border text-xs leading-relaxed space-y-1">
+                <div class="flex items-start gap-2">
+                    <i id="qr-env-warning-icon" data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <p id="qr-env-warning-text" class="font-semibold"></p>
+                </div>
+            </div>
+
+            <!-- QR코드 렌더링 영역 -->
+            <div class="bg-white border-2 border-stone-200 rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-center mx-auto w-full max-w-[310px] shadow-inner">
+                <canvas id="qrcode-canvas" class="block max-w-full h-auto rounded-lg"></canvas>
+                <p id="qr-rendered-caption" class="text-[11px] text-stone-400 mt-2 break-all line-clamp-2"></p>
+            </div>
+
+            <!-- 접속 주소(URL) 직접 입력 및 수정 -->
+            <div class="text-left space-y-1.5">
+                <label for="qr-share-url" class="block text-xs font-bold text-stone-700">
+                    투표 접속 주소(URL) 지정/수정 <span class="font-normal text-stone-400">(입력 즉시 QR 갱신)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="qr-share-url" oninput="handleCustomQrUrlInput()" placeholder="https://your-church-domain.com/church_praise_vote.html?mode=vote"
+                        class="w-full text-xs sm:text-sm text-stone-700 bg-stone-50 border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 rounded-xl px-3 py-2 focus:outline-none">
+                    <button type="button" onclick="resetToCurrentLocationUrl()" title="현재 주소로 되돌리기" class="px-2.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-semibold rounded-xl shrink-0 border border-stone-200 transition-colors">
+                        초기화
+                    </button>
+                </div>
+            </div>
+
+            <!-- 액션 버튼 그룹: 링크 복사 / 대형 보기 / PNG 다운로드 -->
+            <div class="grid grid-cols-3 gap-2 pt-1">
+                <button type="button" onclick="copyShareUrl()" class="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-stone-800 hover:bg-stone-900 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors shadow-sm">
+                    <i data-lucide="copy" class="w-4 h-4 shrink-0"></i>
+                    <span>링크 복사</span>
+                </button>
+                <button type="button" onclick="toggleLargeQrView()" id="btn-large-qr" class="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold rounded-xl transition-colors">
+                    <i data-lucide="maximize-2" class="w-4 h-4 shrink-0"></i>
+                    <span id="text-large-qr">대형 보기</span>
+                </button>
+                <button type="button" onclick="downloadQrPng()" class="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4 shrink-0"></i>
+                    <span>PNG 저장</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         커스텀 확인 모달
+    =========================================== -->
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-grace-200 space-y-4 transform transition-all">
+            <div class="flex items-start gap-3">
+                <div id="modal-icon-bg" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i id="modal-icon" data-lucide="help-circle" class="w-5 h-5"></i>
+                </div>
+                <div class="space-y-1">
+                    <h3 id="modal-title" class="font-bold text-base text-stone-900">확인</h3>
+                    <p id="modal-message" class="text-sm text-stone-600 leading-relaxed">내용</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-stone-600 hover:bg-stone-100 transition-colors">
+                    취소
+                </button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 transition-colors shadow-sm">
+                    확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         내장 순수 JS 표준 QR코드 생성기 (외부 CDN 불필요, 버전 1~6, M/L 지원)
+    =========================================== -->
+    <script>
+        (function (global) {
+            // GF(256) 갈로아 필드 연산 테이블 (원시다항식 x^8 + x^4 + x^3 + x^2 + 1 = 0x11D)
+            const EXP = new Uint8Array(512);
+            const LOG = new Uint8Array(256);
+            (() => {
+                let x = 1;
+                for (let i = 0; i < 255; i++) {
+                    EXP[i] = x;
+                    LOG[x] = i;
+                    x <<= 1;
+                    if (x & 0x100) x ^= 0x11d;
+                }
+                for (let i = 255; i < 512; i++) {
+                    EXP[i] = EXP[i - 255];
+                }
+            })();
+
+            function gfMul(a, b) {
+                if (a === 0 || b === 0) return 0;
+                return EXP[(LOG[a] + LOG[b]) % 255];
+            }
+
+            function rsGeneratorPoly(ecLen) {
+                let poly = [1];
+                for (let i = 0; i < ecLen; i++) {
+                    const next = new Array(poly.length + 1).fill(0);
+                    const factor = EXP[i];
+                    for (let j = 0; j < poly.length; j++) {
+                        next[j] ^= poly[j];
+                        next[j + 1] ^= gfMul(poly[j], factor);
+                    }
+                    poly = next;
+                }
+                return poly.slice(1);
+            }
+
+            function rsEncode(dataBytes, ecLen) {
+                const gen = rsGeneratorPoly(ecLen);
+                const ecc = new Array(ecLen).fill(0);
+                for (let i = 0; i < dataBytes.length; i++) {
+                    const factor = dataBytes[i] ^ ecc[0];
+                    for (let j = 0; j < ecLen - 1; j++) {
+                        ecc[j] = ecc[j + 1] ^ gfMul(gen[j], factor);
+                    }
+                    ecc[ecLen - 1] = gfMul(gen[ecLen - 1], factor);
+                }
+                return ecc;
+            }
+
+            // 버전 1~6 사양표 (totalCodewords, ecCodewordsPerBlock, numBlocks) - 레벨 M / L
+            const VERSION_SPECS = {
+                M: {
+                    1: { total: 26, ecPerBlock: 10, blocks: 1 },
+                    2: { total: 44, ecPerBlock: 16, blocks: 1 },
+                    3: { total: 70, ecPerBlock: 26, blocks: 1 },
+                    4: { total: 100, ecPerBlock: 18, blocks: 2 },
+                    5: { total: 134, ecPerBlock: 24, blocks: 2 },
+                    6: { total: 172, ecPerBlock: 16, blocks: 4 }
+                },
+                L: {
+                    1: { total: 26, ecPerBlock: 7, blocks: 1 },
+                    2: { total: 44, ecPerBlock: 10, blocks: 1 },
+                    3: { total: 70, ecPerBlock: 15, blocks: 1 },
+                    4: { total: 100, ecPerBlock: 20, blocks: 1 },
+                    5: { total: 134, ecPerBlock: 26, blocks: 1 },
+                    6: { total: 172, ecPerBlock: 18, blocks: 2 }
+                }
+            };
+
+            function getDataCapacityBytes(version, level) {
+                const spec = VERSION_SPECS[level][version];
+                const ecTotal = spec.ecPerBlock * spec.blocks;
+                return spec.total - ecTotal;
+            }
+
+            function encodeByteModePayload(utf8Bytes, version, level) {
+                const capacityBytes = getDataCapacityBytes(version, level);
+                const countBits = version <= 9 ? 8 : 16;
+                // 바이트 모드 지시자(0100 = 4) + 문자수 + 데이터 + 종료자(0000) + 패딩비트
+                const bits = [];
+                function pushBits(val, len) {
+                    for (let i = len - 1; i >= 0; i--) {
+                        bits.push((val >> i) & 1);
+                    }
+                }
+
+                pushBits(0b0100, 4);
+                pushBits(utf8Bytes.length, countBits);
+                for (let i = 0; i < utf8Bytes.length; i++) {
+                    pushBits(utf8Bytes[i], 8);
+                }
+
+                const maxBits = capacityBytes * 8;
+                const terminatorLen = Math.min(4, Math.max(0, maxBits - bits.length));
+                pushBits(0, terminatorLen);
+
+                while (bits.length % 8 !== 0 && bits.length < maxBits) {
+                    bits.push(0);
+                }
+
+                const codewords = [];
+                for (let i = 0; i < bits.length; i += 8) {
+                    let b = 0;
+                    for (let j = 0; j < 8; j++) {
+                        b = (b << 1) | (bits[i + j] || 0);
+                    }
+                    codewords.push(b);
+                }
+
+                const padBytes = [0xec, 0x11];
+                let padIdx = 0;
+                while (codewords.length < capacityBytes) {
+                    codewords.push(padBytes[padIdx % 2]);
+                    padIdx++;
+                }
+
+                return codewords;
+            }
+
+            function interleaveCodewords(dataCodewords, version, level) {
+                const spec = VERSION_SPECS[level][version];
+                const numBlocks = spec.blocks;
+                const ecLen = spec.ecPerBlock;
+                const totalData = dataCodewords.length;
+
+                const shortLen = Math.floor(totalData / numBlocks);
+                const longCount = totalData % numBlocks;
+                const shortCount = numBlocks - longCount;
+
+                const dataBlocks = [];
+                const ecBlocks = [];
+                let offset = 0;
+
+                for (let b = 0; b < numBlocks; b++) {
+                    const blockLen = b < shortCount ? shortLen : shortLen + 1;
+                    const slice = dataCodewords.slice(offset, offset + blockLen);
+                    offset += blockLen;
+                    dataBlocks.push(slice);
+                    ecBlocks.push(rsEncode(slice, ecLen));
+                }
+
+                const result = [];
+                const maxDataLen = shortLen + (longCount > 0 ? 1 : 0);
+                for (let i = 0; i < maxDataLen; i++) {
+                    for (let b = 0; b < numBlocks; b++) {
+                        if (i < dataBlocks[b].length) {
+                            result.push(dataBlocks[b][i]);
+                        }
+                    }
+                }
+                for (let i = 0; i < ecLen; i++) {
+                    for (let b = 0; b < numBlocks; b++) {
+                        result.push(ecBlocks[b][i]);
+                    }
+                }
+
+                return result;
+            }
+
+            function createBaseMatrix(version) {
+                const size = version * 4 + 17;
+                const matrix = Array.from({ length: size }, () => new Array(size).fill(null));
+                const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
+
+                function setModule(r, c, val, isFunc = true) {
+                    if (r >= 0 && r < size && c >= 0 && c < size) {
+                        matrix[r][c] = val ? 1 : 0;
+                        if (isFunc) reserved[r][c] = true;
+                    }
+                }
+
+                // 3개 파인더 패턴 (7x7) + 주변 구분자(8x8)
+                function placeFinder(topR, leftC) {
+                    for (let r = -1; r <= 7; r++) {
+                        for (let c = -1; c <= 7; c++) {
+                            const rr = topR + r;
+                            const cc = leftC + c;
+                            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+                            const inOuter = r === 0 || r === 6 || c === 0 || c === 6;
+                            const inInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                            const isBorder = r === -1 || r === 7 || c === -1 || c === 7;
+                            setModule(rr, cc, !isBorder && (inOuter || inInner), true);
+                        }
+                    }
+                }
+
+                placeFinder(0, 0);
+                placeFinder(0, size - 7);
+                placeFinder(size - 7, 0);
+
+                // 버전 2~6 얼라인먼트 패턴 (중심 좌표: 6, version*4+10)
+                if (version >= 2) {
+                    const center = version * 4 + 10;
+                    for (let dr = -2; dr <= 2; dr++) {
+                        for (let dc = -2; dc <= 2; dc++) {
+                            const r = center + dr;
+                            const c = center + dc;
+                            if (reserved[r][c]) continue;
+                            const dark = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0);
+                            setModule(r, c, dark, true);
+                        }
+                    }
+                }
+
+                // 타이밍 패턴 (행 6, 열 6)
+                for (let i = 8; i < size - 8; i++) {
+                    const bit = i % 2 === 0 ? 1 : 0;
+                    if (!reserved[6][i]) setModule(6, i, bit, true);
+                    if (!reserved[i][6]) setModule(i, 6, bit, true);
+                }
+
+                // 다크 모듈 고정 (4*version + 9, 8)
+                setModule(4 * version + 9, 8, 1, true);
+
+                // 포맷 정보 영역 예약
+                for (let i = 0; i < 9; i++) {
+                    if (i < size) {
+                        reserved[8][i] = true;
+                        reserved[i][8] = true;
+                    }
+                }
+                for (let i = 0; i < 8; i++) {
+                    reserved[8][size - 1 - i] = true;
+                    reserved[size - 1 - i][8] = true;
+                }
+
+                return { matrix, reserved, size };
+            }
+
+            // 포맷 정보 15비트 생성 (BCH(15,5) + 마스크 0x5412)
+            function getFormatBits(level, maskId) {
+                const ecBitsMap = { L: 0b01, M: 0b00, Q: 0b11, H: 0b10 };
+                const data5 = ((ecBitsMap[level] ?? 0) << 3) | (maskId & 0b111);
+                let rem = data5 << 10;
+                const poly = 0b10100110111; // x^10 + x^8 + x^5 + x^4 + x^2 + x + 1
+                for (let i = 4; i >= 0; i--) {
+                    if ((rem >> (i + 10)) & 1) {
+                        rem ^= poly << i;
+                    }
+                }
+                const raw15 = ((data5 << 10) | rem) ^ 0b101010000010010;
+                return raw15;
+            }
+
+            function applyFormatInfo(matrix, size, level, maskId) {
+                const fmt = getFormatBits(level, maskId);
+                function bitAt(idx) {
+                    return (fmt >> (14 - idx)) & 1;
+                }
+
+                // 좌상단 주변
+                const horizCoords = [0, 1, 2, 3, 4, 5, 7, 8];
+                for (let i = 0; i < 8; i++) {
+                    matrix[8][horizCoords[i]] = bitAt(i);
+                }
+                const vertCoords = [7, 5, 4, 3, 2, 1, 0];
+                for (let i = 0; i < 7; i++) {
+                    matrix[vertCoords[i]][8] = bitAt(8 + i);
+                }
+
+                // 우상단 및 좌하단
+                for (let i = 0; i < 8; i++) {
+                    matrix[8][size - 1 - i] = bitAt(7 - i);
+                }
+                for (let i = 0; i < 7; i++) {
+                    matrix[size - 1 - i][8] = bitAt(14 - i);
+                }
+            }
+
+            function maskCondition(maskId, r, c) {
+                switch (maskId) {
+                    case 0: return (r + c) % 2 === 0;
+                    case 1: return r % 2 === 0;
+                    case 2: return c % 3 === 0;
+                    case 3: return (r + c) % 3 === 0;
+                    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+                    case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+                    case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+                    case 7: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+                    default: return (r + c) % 2 === 0;
+                }
+            }
+
+            function evaluatePenalty(matrix, size) {
+                let penalty = 0;
+
+                // 규칙 1: 인접 동일 색상 5개 이상
+                for (let r = 0; r < size; r++) {
+                    let run = 1;
+                    for (let c = 1; c < size; c++) {
+                        if (matrix[r][c] === matrix[r][c - 1]) run++;
+                        else {
+                            if (run >= 5) penalty += 3 + (run - 5);
+                            run = 1;
+                        }
+                    }
+                    if (run >= 5) penalty += 3 + (run - 5);
+                }
+                for (let c = 0; c < size; c++) {
+                    let run = 1;
+                    for (let r = 1; r < size; r++) {
+                        if (matrix[r][c] === matrix[r - 1][c]) run++;
+                        else {
+                            if (run >= 5) penalty += 3 + (run - 5);
+                            run = 1;
+                        }
+                    }
+                    if (run >= 5) penalty += 3 + (run - 5);
+                }
+
+                // 규칙 2: 2x2 동일 색상 블록
+                for (let r = 0; r < size - 1; r++) {
+                    for (let c = 0; c < size - 1; c++) {
+                        const v = matrix[r][c];
+                        if (v === matrix[r][c + 1] && v === matrix[r + 1][c] && v === matrix[r + 1][c + 1]) {
+                            penalty += 3;
+                        }
+                    }
+                }
+
+                return penalty;
+            }
+
+            function buildMatrix(text, preferredLevel = 'M') {
+                const encoder = new TextEncoder();
+                const bytes = encoder.encode(String(text || ' '));
+
+                const levelsToTry = preferredLevel === 'M' ? ['M', 'L'] : ['L', 'M'];
+                let chosenVersion = null;
+                let chosenLevel = preferredLevel;
+                let dataCodewords = null;
+
+                for (const lvl of levelsToTry) {
+                    for (let v = 1; v <= 6; v++) {
+                        const cap = getDataCapacityBytes(v, lvl);
+                        // 바이트 모드 헤더(2바이트) + 데이터 길이 여유 고려
+                        if (bytes.length + 3 <= cap) {
+                            chosenVersion = v;
+                            chosenLevel = lvl;
+                            dataCodewords = encodeByteModePayload(bytes, v, lvl);
+                            break;
+                        }
+                    }
+                    if (chosenVersion !== null) break;
+                }
+
+                if (chosenVersion === null) {
+                    throw new Error('URL이 너무 길어 내장 QR 버전 1~6 범위를 초과했습니다.');
+                }
+
+                const interleaved = interleaveCodewords(dataCodewords, chosenVersion, chosenLevel);
+                const bitStream = [];
+                for (let i = 0; i < interleaved.length; i++) {
+                    for (let b = 7; b >= 0; b--) {
+                        bitStream.push((interleaved[i] >> b) & 1);
+                    }
+                }
+
+                const { matrix: baseMatrix, reserved, size } = createBaseMatrix(chosenVersion);
+
+                // 지그재그 데이터 배치
+                let bitIdx = 0;
+                let dirUp = true;
+                for (let col = size - 1; col >= 1; col -= 2) {
+                    if (col === 6) col = 5; // 타이밍 열 건너뜀
+                    for (let step = 0; step < size; step++) {
+                        const r = dirUp ? size - 1 - step : step;
+                        for (let cOffset = 0; cOffset < 2; cOffset++) {
+                            const c = col - cOffset;
+                            if (!reserved[r][c]) {
+                                baseMatrix[r][c] = bitIdx < bitStream.length ? bitStream[bitIdx] : 0;
+                                bitIdx++;
+                            }
+                        }
+                    }
+                    dirUp = !dirUp;
+                }
+
+                // 최적 마스크 선택 (0~7)
+                let bestMask = 0;
+                let bestPenalty = Infinity;
+                let bestMatrix = null;
+
+                for (let m = 0; m < 8; m++) {
+                    const candidate = baseMatrix.map(row => row.slice());
+                    for (let r = 0; r < size; r++) {
+                        for (let c = 0; c < size; c++) {
+                            if (!reserved[r][c] && maskCondition(m, r, c)) {
+                                candidate[r][c] ^= 1;
+                            }
+                        }
+                    }
+                    applyFormatInfo(candidate, size, chosenLevel, m);
+                    const score = evaluatePenalty(candidate, size);
+                    if (score < bestPenalty) {
+                        bestPenalty = score;
+                        bestMask = m;
+                        bestMatrix = candidate;
+                    }
+                }
+
+                return { matrix: bestMatrix, size, version: chosenVersion, level: chosenLevel, mask: bestMask };
+            }
+
+            function renderToCanvas(canvas, text, options = {}) {
+                if (!canvas) return false;
+                const quietZone = options.quietZone ?? 4;
+                const targetPx = options.size ?? 240;
+                const darkColor = options.darkColor ?? '#1c1917';
+                const lightColor = options.lightColor ?? '#ffffff';
+
+                // 외부 라이브러리(QRCode)가 별도로 존재하면 우선 시도하되 실패 시 내장 엔진으로 자동 폴백
+                if (options.preferExternal && typeof global.QRCode === 'function') {
+                    try {
+                        const tempDiv = document.createElement('div');
+                        new global.QRCode(tempDiv, {
+                            text: String(text),
+                            width: targetPx,
+                            height: targetPx,
+                            colorDark: darkColor,
+                            colorLight: lightColor,
+                            correctLevel: global.QRCode.CorrectLevel ? global.QRCode.CorrectLevel.M : 0
+                        });
+                        const extCanvas = tempDiv.querySelector('canvas');
+                        const extImg = tempDiv.querySelector('img');
+                        if (extCanvas) {
+                            canvas.width = targetPx;
+                            canvas.height = targetPx;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = lightColor;
+                            ctx.fillRect(0, 0, targetPx, targetPx);
+                            ctx.drawImage(extCanvas, 0, 0, targetPx, targetPx);
+                            return true;
+                        }
+                        if (extImg && extImg.complete && extImg.naturalWidth > 0) {
+                            canvas.width = targetPx;
+                            canvas.height = targetPx;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = lightColor;
+                            ctx.fillRect(0, 0, targetPx, targetPx);
+                            ctx.drawImage(extImg, 0, 0, targetPx, targetPx);
+                            return true;
+                        }
+                    } catch (e) {
+                        // 내장 렌더러로 즉시 폴백
+                    }
+                }
+
+                const qrData = buildMatrix(text, 'M');
+                const totalModules = qrData.size + quietZone * 2;
+                const scale = Math.max(1, Math.floor(targetPx / totalModules));
+                const finalSize = totalModules * scale;
+
+                canvas.width = finalSize;
+                canvas.height = finalSize;
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = lightColor;
+                ctx.fillRect(0, 0, finalSize, finalSize);
+
+                ctx.fillStyle = darkColor;
+                for (let r = 0; r < qrData.size; r++) {
+                    for (let c = 0; c < qrData.size; c++) {
+                        if (qrData.matrix[r][c] === 1) {
+                            const x = (c + quietZone) * scale;
+                            const y = (r + quietZone) * scale;
+                            ctx.fillRect(x, y, scale, scale);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            global.BuiltinQR = {
+                buildMatrix,
+                renderToCanvas
+            };
+        })(window);
+    </script>
+
+    <!-- ==========================================
+         애플리케이션 로직 (실시간 동기화 + QR 모달 제어)
+    =========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, onSnapshot, increment, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 로컬 저장소 키 (이진 투표 기록용: { "team-1": "grace" | "regret" })
+        const STORAGE_KEY_DATA = 'church_praise_binary_data_v1';
+        const STORAGE_KEY_USER_VOTES = 'church_praise_binary_user_votes_v1';
+
+        // 기본 샘플 데이터 (graceVotes: 은혜받았다, regretVotes: 아쉽다)
+        const DEFAULT_SAMPLE_TEAMS = [
+            {
+                id: 'team-1',
+                number: 1,
+                name: '유초등부 & 교사 연합',
+                song: '예수님이 좋은걸 / 기쁨의 찬양',
+                description: '우리 교회 다음 세대 아이들과 선생님들이 율동과 함께 준비한 사랑스러운 무대입니다.',
+                graceVotes: 0,
+                regretVotes: 0
+            },
+            {
+                id: 'team-2',
+                number: 2,
+                name: '청년부 아가페 찬양팀',
+                song: '은혜 (모든 것이 은혜였소)',
+                description: '한 해 동안 베풀어주신 하나님의 크신 은혜를 고백하며 청년들이 마음을 모았습니다.',
+                graceVotes: 0,
+                regretVotes: 0
+            },
+            {
+                id: 'team-3',
+                number: 3,
+                name: '시온 성가대 & 권사회 중창단',
+                song: '주 하나님 지으신 모든 세계',
+                description: '아름다운 하모니로 창조주 하나님의 위대하심을 찬양합니다.',
+                graceVotes: 0,
+                regretVotes: 0
+            }
+        ];
+
+        // 전역 상태 객체
+        let appState = {
+            settings: {
+                eventTitle: '은혜의 밤 찬양제',
+                eventSubtitle: '하나님께 올려드리는 기쁨의 찬양',
+                votingStatus: 'open', // 'open' | 'ready' | 'closed'
+                adminPin: '1234'
+            },
+            teams: []
+        };
+
+        // 기기별 팀별 투표 기록 맵: { [teamId]: 'grace' | 'regret' }
+        let userVotesMap = {};
+        let isAdminAuthenticated = false;
+        let currentTab = 'vote';
+        let isBlindMode = false;
+        let isLargeQrMode = false;
+
+        // 같은 브라우저 탭/창 실시간 동기화 채널
+        const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('church_praise_vote_sync_v1') : null;
+
+        // Firebase 인스턴스
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let isCloudConnected = false;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'church-praise-binary-default';
+
+        function loadUserVotesLocal() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_USER_VOTES);
+                userVotesMap = saved ? JSON.parse(saved) : {};
+            } catch (e) {
+                userVotesMap = {};
+            }
+        }
+
+        function saveUserVotesLocal() {
+            try {
+                localStorage.setItem(STORAGE_KEY_USER_VOTES, JSON.stringify(userVotesMap));
+            } catch (e) {
+                console.warn('로컬 투표 기록 저장 실패:', e);
+            }
+        }
+
+        // Firebase 초기화 및 실시간 리스너 연결
+        async function initApp() {
+            loadUserVotesLocal();
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    // 1. 인증 선행 (RULE 3 준수)
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+                    isCloudConnected = true;
+
+                    // 2. 공개 데이터 경로 참조 (RULE 1 준수)
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_settings', 'main');
+                    const teamsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams');
+
+                    const initialSettingsSnap = await getDoc(settingsRef);
+                    if (!initialSettingsSnap.exists()) {
+                        await setDoc(settingsRef, appState.settings);
+                        const batch = writeBatch(db);
+                        DEFAULT_SAMPLE_TEAMS.forEach(team => {
+                            const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', team.id);
+                            batch.set(tRef, team);
+                        });
+                        await batch.commit();
+                    }
+
+                    // 3. 실시간 설정 구독
+                    onSnapshot(settingsRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                            appState.settings = { ...appState.settings, ...docSnap.data() };
+                            renderAll();
+                        }
+                    }, (err) => {
+                        console.error('설정 실시간 구독 오류:', err);
+                    });
+
+                    // 4. 실시간 참가 팀 및 득표수 구독
+                    onSnapshot(teamsColRef, (querySnap) => {
+                        const loadedTeams = [];
+                        querySnap.forEach((d) => {
+                            const data = d.data();
+                            loadedTeams.push({
+                                id: d.id,
+                                number: data.number || 1,
+                                name: data.name || '',
+                                song: data.song || '',
+                                description: data.description || '',
+                                graceVotes: data.graceVotes || 0,
+                                regretVotes: data.regretVotes || 0
+                            });
+                        });
+                        appState.teams = loadedTeams;
+                        renderAll();
+                    }, (err) => {
+                        console.error('팀 목록 실시간 구독 오류:', err);
+                    });
+
+                    updateSyncStatusUI(true);
+                } else {
+                    throw new Error('Firebase 설정이 감지되지 않아 로컬 모드로 전환합니다.');
+                }
+            } catch (error) {
+                console.warn('로컬 스토리지 폴백 모드로 작동합니다:', error);
+                isCloudConnected = false;
+                loadStateLocalFallback();
+                renderAll();
+                updateSyncStatusUI(false);
+
+                window.addEventListener('storage', (e) => {
+                    if (e.key === STORAGE_KEY_DATA) {
+                        loadStateLocalFallback();
+                        renderAll();
+                    }
+                });
+
+                if (syncChannel) {
+                    syncChannel.onmessage = (event) => {
+                        if (event.data && event.data.type === 'STATE_UPDATED') {
+                            loadStateLocalFallback();
+                            renderAll();
+                        }
+                    };
+                }
+            }
+
+            // ?mode=vote 쿼리로 접속 시 현장 투표 탭 우선 표시
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('mode') === 'vote') {
+                    window.switchTab('vote');
+                }
+            } catch (e) {}
+        }
+
+        function broadcastLocalUpdate() {
+            if (syncChannel) {
+                try {
+                    syncChannel.postMessage({ type: 'STATE_UPDATED', ts: Date.now() });
+                } catch (e) {}
+            }
+        }
+
+        function updateSyncStatusUI(isOnline) {
+            const badge = document.getElementById('cloud-sync-badge');
+            const footerText = document.getElementById('footer-sync-status');
+            if (isOnline) {
+                if (badge) {
+                    badge.textContent = '실시간 클라우드 동기화 중';
+                    badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                }
+                if (footerText) footerText.textContent = '모든 성도님의 스마트폰과 실시간 클라우드로 동기화됩니다.';
+            } else {
+                if (badge) {
+                    badge.textContent = '로컬 브라우저 모드';
+                    badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                }
+                if (footerText) footerText.textContent = '현재 브라우저에 데이터가 저장됩니다.';
+            }
+        }
+
+        function loadStateLocalFallback() {
+            try {
+                const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+                if (savedData) {
+                    const parsed = JSON.parse(savedData);
+                    appState.settings = { ...appState.settings, ...(parsed.settings || {}) };
+                    appState.teams = Array.isArray(parsed.teams) ? parsed.teams : [];
+                } else {
+                    appState.teams = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_TEAMS));
+                    saveStateLocalFallback();
+                }
+            } catch (err) {
+                console.error('로컬 로드 오류:', err);
+            }
+        }
+
+        function saveStateLocalFallback() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+            } catch (err) {
+                showToast('저장에 실패했습니다.', 'error');
+            }
+        }
+
+        // 탭 전환
+        window.switchTab = function(tabName) {
+            currentTab = tabName;
+            ['vote', 'board', 'admin'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${t}`);
+                btn.classList.remove('bg-white', 'text-amber-700', 'shadow-sm');
+                btn.classList.add('text-stone-600');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.remove('text-stone-600');
+            activeBtn.classList.add('bg-white', 'text-amber-700', 'shadow-sm');
+
+            renderAll();
+            lucide.createIcons();
+        };
+
+        function renderAll() {
+            updateHeaderAndHero();
+            renderVoteView();
+            renderBoardView();
+            renderAdminView();
+            lucide.createIcons();
+        }
+
+        function updateHeaderAndHero() {
+            const { eventTitle, eventSubtitle, votingStatus } = appState.settings;
+            
+            document.getElementById('header-event-title').textContent = eventTitle;
+            document.getElementById('header-event-subtitle').textContent = eventSubtitle;
+            document.getElementById('vote-hero-title').textContent = `${eventTitle} 현장 투표`;
+            document.getElementById('vote-hero-desc').innerHTML = `${escapeHTML(eventSubtitle)} — 각 팀에 대해 <strong>'은혜받았다'</strong> 또는 <strong>'아쉽다'</strong>를 선택해 주세요!`;
+            document.getElementById('board-title').textContent = `${eventTitle} 실시간 집계`;
+            document.getElementById('qr-modal-title').textContent = `${eventTitle} 현장 투표`;
+
+            const statusDot = document.getElementById('vote-status-dot');
+            const statusBadge = document.getElementById('vote-status-badge');
+            const closedAlert = document.getElementById('vote-closed-alert');
+            const closedTitle = document.getElementById('vote-closed-title');
+            const closedDesc = document.getElementById('vote-closed-desc');
+            const alertIcon = document.getElementById('vote-alert-icon');
+
+            if (votingStatus === 'open') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-300 animate-pulse';
+                statusBadge.textContent = '투표 진행 중';
+                closedAlert.classList.add('hidden');
+            } else if (votingStatus === 'ready') {
+                statusDot.className = 'w-2 h-2 rounded-full bg-amber-300';
+                statusBadge.textContent = '투표 준비 중';
+                closedAlert.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-5 flex items-center gap-3 text-amber-900';
+                alertIcon.setAttribute('data-lucide', 'clock');
+                alertIcon.className = 'w-6 h-6 text-amber-600 shrink-0';
+                closedTitle.textContent = '아직 현장 투표 시작 전입니다';
+                closedDesc.textContent = '사회자의 투표 시작 안내와 함께 버튼이 활성화됩니다.';
+                closedDesc.className = 'text-xs sm:text-sm text-amber-700 mt-0.5';
+                closedAlert.classList.remove('hidden');
+            } else {
+                statusDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                statusBadge.textContent = '투표 마감됨';
+                closedAlert.className = 'bg-rose-50 border border-rose-200 rounded-2xl p-5 flex items-center gap-3 text-rose-800';
+                alertIcon.setAttribute('data-lucide', 'lock');
+                alertIcon.className = 'w-6 h-6 text-rose-600 shrink-0';
+                closedTitle.textContent = '현재 현장 투표가 마감되었습니다';
+                closedDesc.textContent = "'실시간 전광판' 탭에서 최종 집계 결과를 확인하실 수 있습니다.";
+                closedDesc.className = 'text-xs sm:text-sm text-rose-600 mt-0.5';
+                closedAlert.classList.remove('hidden');
+            }
+
+            // 내 투표 현황 업데이트
+            const validTeamIds = appState.teams.map(t => t.id);
+            const votedEntries = Object.entries(userVotesMap).filter(([tid]) => validTeamIds.includes(tid));
+            const graceCount = votedEntries.filter(([, choice]) => choice === 'grace').length;
+            const regretCount = votedEntries.filter(([, choice]) => choice === 'regret').length;
+
+            document.getElementById('my-vote-used').textContent = votedEntries.length;
+            document.getElementById('my-vote-total-teams').textContent = appState.teams.length;
+
+            const summaryEl = document.getElementById('my-voted-summary-text');
+            if (votedEntries.length > 0) {
+                summaryEl.textContent = `은혜받았다 ${graceCount}팀 · 아쉽다 ${regretCount}팀 완료`;
+            } else {
+                summaryEl.textContent = '팀별로 1회씩 선택할 수 있습니다';
+            }
+        }
+
+        // [1] 참가자용 현장 투표 화면 렌더링 ("은혜받았다" / "아쉽다")
+        function renderVoteView() {
+            const grid = document.getElementById('vote-teams-grid');
+            const emptyState = document.getElementById('vote-empty-state');
+            const sortedTeams = [...appState.teams].sort((a, b) => a.number - b.number);
+
+            if (sortedTeams.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const { votingStatus } = appState.settings;
+
+            grid.innerHTML = sortedTeams.map(team => {
+                const myChoice = userVotesMap[team.id]; // 'grace' | 'regret' | undefined
+                let actionAreaHTML = '';
+
+                if (votingStatus === 'ready') {
+                    actionAreaHTML = `
+                        <div class="w-full py-3 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="clock" class="w-4 h-4"></i>
+                            <span>투표 시작 대기 중</span>
+                        </div>
+                    `;
+                } else if (votingStatus === 'closed') {
+                    actionAreaHTML = `
+                        <div class="w-full py-3 rounded-xl bg-stone-100 text-stone-500 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                            <span>${myChoice ? (myChoice === 'grace' ? '투표 마감 (은혜받았다 선택함)' : '투표 마감 (아쉽다 선택함)') : '투표가 마감되었습니다'}</span>
+                        </div>
+                    `;
+                } else if (myChoice === 'grace') {
+                    actionAreaHTML = `
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="py-3 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm ring-2 ring-amber-400/50">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                                <span>은혜받았다 완료</span>
+                            </div>
+                            <div class="py-3 px-2 rounded-xl bg-stone-100 text-stone-400 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 opacity-60">
+                                <span>아쉽다</span>
+                            </div>
+                        </div>
+                    `;
+                } else if (myChoice === 'regret') {
+                    actionAreaHTML = `
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="py-3 px-2 rounded-xl bg-stone-100 text-stone-400 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 opacity-60">
+                                <span>은혜받았다</span>
+                            </div>
+                            <div class="py-3 px-2 rounded-xl bg-slate-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm ring-2 ring-slate-400/50">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                                <span>아쉽다 완료</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // 아직 투표하지 않은 활성 상태: 2가지 버튼 표시
+                    actionAreaHTML = `
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button onclick="requestBinaryVote('${team.id}', 'grace')" class="py-3.5 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-[0.97] text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                                <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+                                <span>은혜받았다</span>
+                            </button>
+                            <button onclick="requestBinaryVote('${team.id}', 'regret')" class="py-3.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.97] text-slate-700 border border-slate-300 font-bold text-sm flex items-center justify-center gap-1.5 transition-all">
+                                <i data-lucide="thumbs-down" class="w-4 h-4 shrink-0 text-slate-500"></i>
+                                <span>아쉽다</span>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                const cardHighlight = myChoice === 'grace'
+                    ? 'border-amber-400 ring-2 ring-amber-400/20'
+                    : (myChoice === 'regret' ? 'border-slate-400 ring-2 ring-slate-400/20' : 'border-grace-200');
+
+                return `
+                    <article class="bg-white rounded-2xl border ${cardHighlight} p-5 sm:p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-5">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center justify-center px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs">
+                                    순서 ${team.number}번
+                                </span>
+                                ${myChoice ? `<span class="text-xs font-bold ${myChoice === 'grace' ? 'text-amber-600' : 'text-slate-600'} flex items-center gap-1"><i data-lucide="check" class="w-3.5 h-3.5"></i>참여 완료</span>` : ''}
+                            </div>
+
+                            <div>
+                                <h3 class="font-bold text-lg sm:text-xl text-stone-900 leading-snug">${escapeHTML(team.name)}</h3>
+                                <div class="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 bg-grace-100 px-2.5 py-1 rounded-lg">
+                                    <i data-lucide="music-2" class="w-3.5 h-3.5 shrink-0"></i>
+                                    <span>${escapeHTML(team.song)}</span>
+                                </div>
+                            </div>
+
+                            <p class="text-sm text-stone-600 leading-relaxed line-clamp-3">
+                                ${team.description ? escapeHTML(team.description) : '하나님을 향한 기쁨과 감사의 찬양을 올려드립니다.'}
+                            </p>
+                        </div>
+
+                        <div class="pt-3 border-t border-stone-100">
+                            ${actionAreaHTML}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 투표 확인 모달 호출
+        window.requestBinaryVote = function(teamId, choice) {
+            if (appState.settings.votingStatus !== 'open') {
+                showToast('현재 투표가 진행 중인 상태가 아닙니다.', 'error');
+                return;
+            }
+            if (userVotesMap[teamId]) {
+                showToast('이미 이 팀에 투표를 완료하셨습니다.', 'info');
+                return;
+            }
+            const team = appState.teams.find(t => t.id === teamId);
+            if (!team) return;
+
+            const isGrace = choice === 'grace';
+            const choiceLabel = isGrace ? '✨ 은혜받았다' : '💧 아쉽다';
+
+            openModal({
+                title: `[${choiceLabel}] 로 투표하시겠습니까?`,
+                message: `[순서 ${team.number}번] ${team.name}\n찬양곡: "${team.song}"\n\n선택하신 후에는 변경할 수 없습니다.`,
+                confirmText: isGrace ? '은혜받았다 투표하기' : '아쉽다 투표하기',
+                icon: isGrace ? 'sparkles' : 'thumbs-down',
+                onConfirm: () => executeBinaryVote(teamId, choice)
+            });
+        };
+
+        // 실제 Firebase / 로컬 투표 반영
+        async function executeBinaryVote(teamId, choice) {
+            const teamIndex = appState.teams.findIndex(t => t.id === teamId);
+            if (teamIndex === -1 || userVotesMap[teamId]) return;
+
+            // 기기 중복 투표 방지 즉시 기록
+            userVotesMap[teamId] = choice;
+            saveUserVotesLocal();
+
+            const fieldToInc = choice === 'grace' ? 'graceVotes' : 'regretVotes';
+
+            try {
+                if (isCloudConnected && db && currentUser) {
+                    const teamRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', teamId);
+                    await updateDoc(teamRef, {
+                        [fieldToInc]: increment(1)
+                    });
+                } else {
+                    appState.teams[teamIndex][fieldToInc] = (appState.teams[teamIndex][fieldToInc] || 0) + 1;
+                    saveStateLocalFallback();
+                    renderAll();
+                }
+                const label = choice === 'grace' ? "'은혜받았다'" : "'아쉽다'";
+                showToast(`'${appState.teams[teamIndex].name}' 팀에 ${label} 투표가 반영되었습니다!`, 'success');
+            } catch (err) {
+                delete userVotesMap[teamId];
+                saveUserVotesLocal();
+                renderAll();
+                showToast('투표 반영 중 오류가 발생했습니다. 다시 시도해 주세요.', 'error');
+            }
+        }
+
+        // [2] 실시간 전광판 렌더링 (분할 게이지 바 & 은혜받았다 기준 순위)
+        window.toggleBlindMode = function() {
+            isBlindMode = !isBlindMode;
+            const iconEl = document.getElementById('icon-blind-mode');
+            const textEl = document.getElementById('text-blind-mode');
+            const btnEl = document.getElementById('btn-blind-mode');
+
+            if (isBlindMode) {
+                iconEl.setAttribute('data-lucide', 'eye-off');
+                textEl.textContent = '득표 공개하기';
+                btnEl.classList.remove('bg-stone-800', 'text-stone-300');
+                btnEl.classList.add('bg-rose-600', 'text-white', 'border-rose-500');
+                showToast('블라인드 모드: 득표수와 순위가 가려졌습니다.', 'info');
+            } else {
+                iconEl.setAttribute('data-lucide', 'eye');
+                textEl.textContent = '득표 숨기기';
+                btnEl.classList.remove('bg-rose-600', 'text-white', 'border-rose-500');
+                btnEl.classList.add('bg-stone-800', 'text-stone-300');
+                showToast('실시간 득표수와 순위가 공개되었습니다!', 'success');
+            }
+            renderBoardView();
+            lucide.createIcons();
+        };
+
+        function renderBoardView() {
+            const listEl = document.getElementById('board-ranking-list');
+            const emptyEl = document.getElementById('board-empty-state');
+            const totalVotesEl = document.getElementById('board-total-votes');
+            const updatedEl = document.getElementById('board-last-updated');
+            const liveIndicator = document.getElementById('board-live-indicator');
+
+            const { votingStatus } = appState.settings;
+            if (votingStatus === 'open') {
+                liveIndicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse-soft"></span> LIVE 실시간 집계 중`;
+                liveIndicator.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold';
+            } else if (votingStatus === 'ready') {
+                liveIndicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> 투표 대기 중`;
+                liveIndicator.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold';
+            } else {
+                liveIndicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> 최종 집계 완료`;
+                liveIndicator.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold';
+            }
+
+            const now = new Date();
+            updatedEl.textContent = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} 기준`;
+
+            if (appState.teams.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                totalVotesEl.textContent = '0';
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            const totalAllVotes = appState.teams.reduce((sum, t) => sum + (t.graceVotes || 0) + (t.regretVotes || 0), 0);
+            totalVotesEl.textContent = isBlindMode ? '***' : totalAllVotes.toLocaleString();
+
+            // 블라인드 모드일 때는 순서 번호순, 공개 모드일 때는 '은혜받았다' 득표수 내림차순 -> 은혜 비율 내림차순 -> 순서 번호순
+            const displayTeams = isBlindMode
+                ? [...appState.teams].sort((a, b) => a.number - b.number)
+                : [...appState.teams].sort((a, b) => {
+                    const gA = a.graceVotes || 0;
+                    const gB = b.graceVotes || 0;
+                    if (gB !== gA) return gB - gA;
+                    const totA = gA + (a.regretVotes || 0);
+                    const totB = gB + (b.regretVotes || 0);
+                    const rateA = totA > 0 ? gA / totA : 0;
+                    const rateB = totB > 0 ? gB / totB : 0;
+                    if (rateB !== rateA) return rateB - rateA;
+                    return a.number - b.number;
+                });
+
+            let currentRank = 1;
+
+            listEl.innerHTML = displayTeams.map((team, idx) => {
+                const grace = team.graceVotes || 0;
+                const regret = team.regretVotes || 0;
+                const teamTotal = grace + regret;
+
+                if (!isBlindMode && idx > 0 && grace < (displayTeams[idx - 1].graceVotes || 0)) {
+                    currentRank = idx + 1;
+                }
+
+                const gracePct = teamTotal > 0 ? ((grace / teamTotal) * 100).toFixed(1) : '0.0';
+                const regretPct = teamTotal > 0 ? ((regret / teamTotal) * 100).toFixed(1) : '0.0';
+                const hasGraceVotes = grace > 0;
+
+                let rankBadge = `<span class="w-10 h-10 rounded-xl bg-stone-800 text-stone-300 font-bold text-base flex items-center justify-center shrink-0">${isBlindMode ? '?' : currentRank}</span>`;
+                let cardStyle = 'bg-stone-900/70 border-stone-800';
+
+                if (!isBlindMode && hasGraceVotes) {
+                    if (currentRank === 1) {
+                        rankBadge = `<span class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 text-stone-950 font-extrabold text-lg flex items-center justify-center shadow-md shrink-0">🥇</span>`;
+                        cardStyle = 'bg-gradient-to-r from-amber-500/15 to-stone-900/90 border-amber-500/50';
+                    } else if (currentRank === 2) {
+                        rankBadge = `<span class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-200 to-slate-400 text-stone-900 font-extrabold text-lg flex items-center justify-center shadow-md shrink-0">🥈</span>`;
+                        cardStyle = 'bg-stone-900/90 border-slate-500/40';
+                    } else if (currentRank === 3) {
+                        rankBadge = `<span class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-600 to-orange-800 text-white font-extrabold text-lg flex items-center justify-center shadow-md shrink-0">🥉</span>`;
+                        cardStyle = 'bg-stone-900/90 border-orange-700/40';
+                    }
+                }
+
+                // 블라인드 모드 vs 공개 모드 수치 및 게이지 표시
+                let rightStatsHTML = '';
+                let gaugeHTML = '';
+
+                if (isBlindMode) {
+                    rightStatsHTML = `
+                        <span class="text-xs sm:text-sm font-bold text-amber-400/90 px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-700">
+                            집계 비공개 중
+                        </span>
+                    `;
+                    gaugeHTML = `
+                        <div class="w-full h-3.5 bg-stone-950 rounded-full overflow-hidden p-0.5 border border-stone-800 flex items-center justify-center">
+                            <span class="text-[10px] text-stone-600 tracking-widest">BLIND MODE</span>
+                        </div>
+                    `;
+                } else {
+                    rightStatsHTML = `
+                        <div class="flex flex-wrap items-center justify-end gap-2 sm:gap-4">
+                            <div class="text-right">
+                                <span class="text-[11px] text-amber-300 font-semibold block">은혜받았다</span>
+                                <span class="text-lg sm:text-2xl font-extrabold text-amber-400 tabular-nums">${grace.toLocaleString()}<span class="text-xs font-normal text-amber-200/70 ml-0.5">표</span></span>
+                                <span class="text-xs sm:text-sm font-bold text-amber-300 ml-1 tabular-nums">(${gracePct}%)</span>
+                            </div>
+                            <div class="h-7 w-px bg-stone-800 hidden sm:block"></div>
+                            <div class="text-right">
+                                <span class="text-[11px] text-slate-400 font-semibold block">아쉽다</span>
+                                <span class="text-base sm:text-xl font-bold text-slate-300 tabular-nums">${regret.toLocaleString()}<span class="text-xs font-normal text-slate-500 ml-0.5">표</span></span>
+                                <span class="text-xs sm:text-sm font-semibold text-slate-400 ml-1 tabular-nums">(${regretPct}%)</span>
+                            </div>
+                            <div class="px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-800 text-right hidden md:block">
+                                <span class="text-[10px] text-stone-500 block">총 참여</span>
+                                <span class="text-xs font-bold text-stone-300 tabular-nums">${teamTotal}명</span>
+                            </div>
+                        </div>
+                    `;
+
+                    gaugeHTML = `
+                        <div class="w-full h-4 bg-stone-950 rounded-full overflow-hidden p-0.5 border border-stone-800 flex">
+                            <div class="progress-bar-fill h-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 ${regret === 0 ? 'rounded-full' : 'rounded-l-full'}" style="width: ${gracePct}%"></div>
+                            <div class="progress-bar-fill h-full bg-slate-500 ${grace === 0 ? 'rounded-full' : 'rounded-r-full'}" style="width: ${regretPct}%"></div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="rounded-xl border ${cardStyle} p-4 sm:p-5 transition-all">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3.5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                ${rankBadge}
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-stone-800 text-amber-300 border border-stone-700 shrink-0">${team.number}번</span>
+                                        <h3 class="font-bold text-base sm:text-xl text-white truncate">${escapeHTML(team.name)}</h3>
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-stone-400 truncate mt-0.5">♪ ${escapeHTML(team.song)}</p>
+                                </div>
+                            </div>
+
+                            <div class="shrink-0 pl-13 md:pl-0">
+                                ${rightStatsHTML}
+                            </div>
+                        </div>
+
+                        ${gaugeHTML}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.toggleFullscreen = function() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {
+                    showToast('전체화면 모드를 지원하지 않는 환경입니다.', 'info');
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        };
+
+        // QR코드 모달 제어 및 링크 복사
+        window.openQrModal = function() {
+            const modal = document.getElementById('qr-modal');
+            const container = document.getElementById('qrcode-container');
+            const urlInput = document.getElementById('qr-share-url');
+            const shareUrl = window.location.href;
+
+            urlInput.value = shareUrl;
+            container.innerHTML = '';
+
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(container, {
+                    text: shareUrl,
+                    width: 220,
+                    height: 220,
+                    colorDark: '#1c1917',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeQrModal = function() {
+            const modal = document.getElementById('qr-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.copyShareUrl = function() {
+            const urlInput = document.getElementById('qr-share-url');
+            urlInput.select();
+            urlInput.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('투표 페이지 주소가 클립보드에 복사되었습니다!', 'success');
+            } catch (err) {
+                showToast('주소 복사에 실패했습니다.', 'error');
+            }
+        };
+
+        // [3] 관리자 모드 로직
+        window.handleAdminLogin = function(e) {
+            e.preventDefault();
+            const inputPin = document.getElementById('admin-pin-input').value.trim();
+            const errorEl = document.getElementById('admin-pin-error');
+
+            if (inputPin === appState.settings.adminPin) {
+                isAdminAuthenticated = true;
+                errorEl.classList.add('hidden');
+                document.getElementById('admin-pin-input').value = '';
+                renderAdminView();
+                showToast('관리자 모드로 로그인했습니다.', 'success');
+            } else {
+                errorEl.classList.remove('hidden');
+            }
+        };
+
+        window.lockAdmin = function() {
+            isAdminAuthenticated = false;
+            renderAdminView();
+            showToast('관리자 모드가 잠겼습니다.', 'info');
+        };
+
+        window.resetMyLocalDeviceVotes = function() {
+            userVotesMap = {};
+            saveUserVotesLocal();
+            renderAll();
+            showToast('현재 기기의 투표 기록이 초기화되어 다시 테스트 투표가 가능합니다.', 'success');
+        };
+
+        function renderAdminView() {
+            const lockScreen = document.getElementById('admin-lock-screen');
+            const dashboard = document.getElementById('admin-dashboard');
+
+            if (!isAdminAuthenticated) {
+                lockScreen.classList.remove('hidden');
+                dashboard.classList.add('hidden');
+                return;
+            }
+
+            lockScreen.classList.add('hidden');
+            dashboard.classList.remove('hidden');
+
+            document.getElementById('setting-event-title').value = appState.settings.eventTitle;
+            document.getElementById('setting-event-subtitle').value = appState.settings.eventSubtitle;
+            document.getElementById('setting-voting-status').value = appState.settings.votingStatus || 'open';
+
+            const statusLabel = document.getElementById('admin-status-label');
+            if (appState.settings.votingStatus === 'open') {
+                statusLabel.textContent = '투표 진행 중 (활성)';
+                statusLabel.className = 'font-bold text-sm text-emerald-700';
+            } else if (appState.settings.votingStatus === 'ready') {
+                statusLabel.textContent = '투표 준비 중 (대기)';
+                statusLabel.className = 'font-bold text-sm text-amber-700';
+            } else {
+                statusLabel.textContent = '투표 마감됨 (종료)';
+                statusLabel.className = 'font-bold text-sm text-rose-600';
+            }
+
+            if (!document.getElementById('edit-team-id').value) {
+                const nextNum = appState.teams.length > 0 
+                    ? Math.max(...appState.teams.map(t => t.number)) + 1 
+                    : 1;
+                document.getElementById('team-number').value = nextNum;
+            }
+
+            const listEl = document.getElementById('admin-teams-list');
+            const emptyEl = document.getElementById('admin-empty-state');
+            const countEl = document.getElementById('admin-team-count');
+            const sortedTeams = [...appState.teams].sort((a, b) => a.number - b.number);
+
+            countEl.textContent = sortedTeams.length;
+
+            if (sortedTeams.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = sortedTeams.map(team => {
+                const grace = team.graceVotes || 0;
+                const regret = team.regretVotes || 0;
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-stone-200 bg-grace-50/50 hover:bg-grace-50 transition-colors">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-xs shrink-0">${team.number}번</span>
+                                <h4 class="font-bold text-sm sm:text-base text-stone-900 truncate">${escapeHTML(team.name)}</h4>
+                                <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 shrink-0">
+                                    은혜받았다 ${grace}표
+                                </span>
+                                <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
+                                    아쉽다 ${regret}표
+                                </span>
+                            </div>
+                            <p class="text-xs font-medium text-amber-700">♪ ${escapeHTML(team.song)}</p>
+                            ${team.description ? `<p class="text-xs text-stone-500 truncate">${escapeHTML(team.description)}</p>` : ''}
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                            <button onclick="confirmResetSingleTeamVotes('${team.id}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:border-amber-400 text-stone-600 hover:text-amber-700 text-xs font-medium transition-colors" title="이 팀 득표만 0으로 초기화">
+                                득표 초기화
+                            </button>
+                            <button onclick="startEditTeam('${team.id}')" class="p-2 rounded-lg bg-white border border-stone-200 hover:border-amber-400 text-stone-600 hover:text-amber-700 transition-colors" title="팀 정보 수정">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="confirmDeleteTeam('${team.id}')" class="p-2 rounded-lg bg-white border border-stone-200 hover:border-rose-400 text-stone-600 hover:text-rose-600 transition-colors" title="팀 삭제">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function persistSettings(newSettings) {
+            appState.settings = { ...appState.settings, ...newSettings };
+            if (isCloudConnected && db && currentUser) {
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_settings', 'main');
+                await setDoc(settingsRef, appState.settings, { merge: true });
+            } else {
+                saveStateLocalFallback();
+                renderAll();
+            }
+        }
+
+        window.saveSettings = async function() {
+            const updated = {
+                eventTitle: document.getElementById('setting-event-title').value.trim() || '은혜의 밤 찬양제',
+                eventSubtitle: document.getElementById('setting-event-subtitle').value.trim() || '하나님께 올려드리는 기쁨의 찬양'
+            };
+            await persistSettings(updated);
+            showToast('찬양제 설정이 모든 기기에 반영되었습니다.', 'success');
+        };
+
+        window.changeVotingStatus = async function() {
+            const newStatus = document.getElementById('setting-voting-status').value;
+            await persistSettings({ votingStatus: newStatus });
+            const msgMap = {
+                open: '현장 투표가 시작되었습니다!',
+                ready: '투표 준비 중 상태로 변경되었습니다.',
+                closed: '현장 투표가 마감되었습니다.'
+            };
+            showToast(msgMap[newStatus] || '상태가 변경되었습니다.', 'info');
+        };
+
+        window.updateAdminPin = async function() {
+            const newPin = document.getElementById('setting-admin-pin').value.trim();
+            if (newPin.length < 4) {
+                showToast('PIN 번호는 최소 4자리 이상으로 설정해 주세요.', 'error');
+                return;
+            }
+            document.getElementById('setting-admin-pin').value = '';
+            await persistSettings({ adminPin: newPin });
+            showToast('관리자 PIN 번호가 변경되었습니다.', 'success');
+        };
+
+        window.handleTeamSubmit = async function(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-team-id').value;
+            const number = parseInt(document.getElementById('team-number').value, 10);
+            const name = document.getElementById('team-name').value.trim();
+            const song = document.getElementById('team-song').value.trim();
+            const description = document.getElementById('team-desc').value.trim();
+
+            if (!name || !song || isNaN(number)) return;
+
+            try {
+                if (editId) {
+                    const existing = appState.teams.find(t => t.id === editId);
+                    const updatedTeam = {
+                        id: editId,
+                        number,
+                        name,
+                        song,
+                        description,
+                        graceVotes: existing ? (existing.graceVotes || 0) : 0,
+                        regretVotes: existing ? (existing.regretVotes || 0) : 0
+                    };
+                    if (isCloudConnected && db && currentUser) {
+                        const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', editId);
+                        await setDoc(tRef, updatedTeam, { merge: true });
+                    } else {
+                        appState.teams[teamIndex][fieldToInc] = (appState.teams[teamIndex][fieldToInc] || 0) + 1;
+                        saveStateLocalFallback();
+                        broadcastLocalUpdate();
+                        renderAll();
+                    }
+                    const label = choice === 'grace' ? "'은혜받았다'" : "'아쉽다'";
+        // QR코드 모달 제어, 환경 경고, URL 지정 및 PNG 저장
+        function getDefaultVoteUrl() {
+            try {
+                const rawHref = window.location.href || '';
+                if (!rawHref || rawHref === 'about:blank') {
+                    return 'https://example.church/praise-vote?mode=vote';
+                }
+                if (rawHref.startsWith('file://')) {
+                    return rawHref;
+                }
+                const urlObj = new URL(rawHref);
+                urlObj.searchParams.set('mode', 'vote');
+                return urlObj.toString();
+            } catch (e) {
+                return window.location.href;
+            }
+        }
+
+        function updateQrEnvironmentWarning(targetUrl) {
+            const warningBox = document.getElementById('qr-env-warning');
+            const warningText = document.getElementById('qr-env-warning-text');
+            const warningIcon = document.getElementById('qr-env-warning-icon');
+
+            const currentHref = window.location.href || '';
+            let hostname = '';
+            try {
+                hostname = new URL(targetUrl || currentHref).hostname.toLowerCase();
+            } catch (e) {
+                hostname = '';
+            }
+
+            const isFileProtocol = currentHref.startsWith('file://') || (targetUrl || '').startsWith('file://');
+            const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '0.0.0.0' || hostname === '[::1]';
+
+            if (isFileProtocol) {
+                warningBox.className = 'text-left rounded-2xl p-3.5 border text-xs leading-relaxed bg-rose-50 border-rose-300 text-rose-900';
+                warningIcon.setAttribute('data-lucide', 'alert-octagon');
+                warningIcon.className = 'w-4 h-4 shrink-0 mt-0.5 text-rose-600';
+                warningText.textContent = '현재 로컬 파일(file://)로 열려 있어 성도님 스마트폰에서 QR 접속이 불가능합니다. 웹 호스팅 주소(https://...)로 배포한 뒤 열어주세요.';
+                warningBox.classList.remove('hidden');
+            } else if (isLocalhost) {
+                warningBox.className = 'text-left rounded-2xl p-3.5 border text-xs leading-relaxed bg-amber-50 border-amber-300 text-amber-950';
+                warningIcon.setAttribute('data-lucide', 'alert-triangle');
+                warningIcon.className = 'w-4 h-4 shrink-0 mt-0.5 text-amber-600';
+                warningText.textContent = '현재 localhost 주소로 열려 있어 다른 스마트폰에서는 접속되지 않을 수 있습니다. 같은 와이파이의 PC IP 주소 또는 공개 웹 URL로 접속해 주세요.';
+                warningBox.classList.remove('hidden');
+            } else {
+                warningBox.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function renderQrCodeNow(urlText) {
+            const canvas = document.getElementById('qrcode-canvas');
+            const captionEl = document.getElementById('qr-rendered-caption');
+            const finalUrl = (urlText || '').trim() || getDefaultVoteUrl();
+            const pxSize = isLargeQrMode ? 340 : 230;
+
+            updateQrEnvironmentWarning(finalUrl);
+
+            try {
+                window.BuiltinQR.renderToCanvas(canvas, finalUrl, {
+                    size: pxSize,
+                    quietZone: 4,
+                    darkColor: '#1c1917',
+                    lightColor: '#ffffff',
+                    preferExternal: true
+                });
+                captionEl.textContent = finalUrl;
+                captionEl.className = 'text-[11px] text-stone-500 mt-2 break-all line-clamp-2';
+            } catch (err) {
+                // URL이 길어 버전 6을 넘는 경우 ?mode=vote 등 불필요 파라미터를 줄여 재시도
+                try {
+                    const baseOnly = finalUrl.split('#')[0].split('?')[0];
+                    window.BuiltinQR.renderToCanvas(canvas, baseOnly, {
+                        size: pxSize,
+                        quietZone: 4,
+                        darkColor: '#1c1917',
+                        lightColor: '#ffffff'
+                    });
+                    captionEl.textContent = `${baseOnly} (주소 길이가 길어 기본 경로로 생성됨)`;
+                    captionEl.className = 'text-[11px] text-amber-700 mt-2 break-all line-clamp-2';
+                } catch (innerErr) {
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = pxSize;
+                    canvas.height = 120;
+                    ctx.fillStyle = '#fff1f2';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = '#be123c';
+                    ctx.font = 'bold 13px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('주소가 너무 길어 QR을 생성할 수 없습니다.', canvas.width / 2, 55);
+                    ctx.fillText('짧은 URL을 직접 입력해 주세요.', canvas.width / 2, 78);
+                    captionEl.textContent = finalUrl;
+                }
+            }
+        }
+
+        window.openQrModal = function() {
+            const modal = document.getElementById('qr-modal');
+            const urlInput = document.getElementById('qr-share-url');
+
+            if (!urlInput.value.trim()) {
+                urlInput.value = getDefaultVoteUrl();
+            }
+
+            isLargeQrMode = false;
+            applyLargeQrLayout();
+            renderQrCodeNow(urlInput.value);
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeQrModal = function() {
+            const modal = document.getElementById('qr-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleCustomQrUrlInput = function() {
+            const val = document.getElementById('qr-share-url').value;
+            renderQrCodeNow(val);
+        };
+
+        window.resetToCurrentLocationUrl = function() {
+            const urlInput = document.getElementById('qr-share-url');
+            urlInput.value = getDefaultVoteUrl();
+            renderQrCodeNow(urlInput.value);
+            showToast('현재 접속 주소로 초기화되었습니다.', 'info');
+        };
+
+        function applyLargeQrLayout() {
+            const card = document.getElementById('qr-modal-card');
+            const textBtn = document.getElementById('text-large-qr');
+            if (isLargeQrMode) {
+                card.className = 'bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-9 shadow-2xl border-2 border-amber-300 text-center space-y-5 relative my-auto transition-all';
+                if (textBtn) textBtn.textContent = '기본 크기';
+            } else {
+                card.className = 'bg-white rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl border border-grace-200 text-center space-y-4 relative my-auto transition-all';
+                if (textBtn) textBtn.textContent = '대형 보기';
+            }
+        }
+
+        window.toggleLargeQrView = function() {
+            isLargeQrMode = !isLargeQrMode;
+            applyLargeQrLayout();
+            const val = document.getElementById('qr-share-url').value;
+            renderQrCodeNow(val);
+            lucide.createIcons();
+        };
+
+        window.downloadQrPng = function() {
+            const canvas = document.getElementById('qrcode-canvas');
+            if (!canvas) return;
+            try {
+                const dataUrl = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                const titleSlug = (appState.settings.eventTitle || '찬양제').replace(/[^\w가-힣_-]+/g, '_');
+                a.href = dataUrl;
+                a.download = `${titleSlug}_현장투표_QR코드.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                showToast('QR코드 PNG 이미지가 다운로드되었습니다.', 'success');
+            } catch (e) {
+                showToast('PNG 이미지 저장 중 오류가 발생했습니다.', 'error');
+            }
+        };
+
+        window.copyShareUrl = function() {
+            const urlInput = document.getElementById('qr-share-url');
+            urlInput.select();
+            urlInput.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('투표 페이지 주소가 클립보드에 복사되었습니다!', 'success');
+            } catch (err) {
+                showToast('주소 복사에 실패했습니다.', 'error');
+            }
+        };
+
+        window.startEditTeam = function(teamId) {
+            const team = appState.teams.find(t => t.id === teamId);
+            if (!team) return;
+
+            document.getElementById('edit-team-id').value = team.id;
+            document.getElementById('team-number').value = team.number;
+            document.getElementById('team-name').value = team.name;
+            document.getElementById('team-song').value = team.song;
+            document.getElementById('team-desc').value = team.description || '';
+
+            document.getElementById('form-panel-title').innerHTML = `
+                <i data-lucide="pencil" class="w-5 h-5 text-amber-600"></i>
+                <span>참가 팀 정보 수정</span>
+            `;
+            document.getElementById('team-submit-btn').textContent = '수정 완료';
+            document.getElementById('team-cancel-edit-btn').classList.remove('hidden');
+            lucide.createIcons();
+
+            document.getElementById('team-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.cancelEditTeam = function() {
+            document.getElementById('edit-team-id').value = '';
+            document.getElementById('team-form').reset();
+            document.getElementById('form-panel-title').innerHTML = `
+                <i data-lucide="plus-circle" class="w-5 h-5 text-amber-600"></i>
+                <span>새 참가 팀 추가</span>
+            `;
+            document.getElementById('team-submit-btn').textContent = '팀 등록하기';
+            document.getElementById('team-cancel-edit-btn').classList.add('hidden');
+            renderAdminView();
+            lucide.createIcons();
+        };
+
+        window.confirmResetSingleTeamVotes = function(teamId) {
+            const team = appState.teams.find(t => t.id === teamId);
+            if (!team) return;
+
+            openModal({
+                title: '개별 팀 득표 초기화',
+                message: `[${team.number}번] ${team.name} 팀의 '은혜받았다' 및 '아쉽다' 득표수를 모두 0으로 초기화할까요?`,
+                confirmText: '초기화하기',
+                isDanger: true,
+                icon: 'rotate-ccw',
+        async function persistSettings(newSettings) {
+            appState.settings = { ...appState.settings, ...newSettings };
+            if (isCloudConnected && db && currentUser) {
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_settings', 'main');
+                await setDoc(settingsRef, appState.settings, { merge: true });
+            } else {
+                saveStateLocalFallback();
+                broadcastLocalUpdate();
+                renderAll();
+            }
+        }
+                    delete userVotesMap[teamId];
+                    saveUserVotesLocal();
+                    showToast(`'${team.name}' 팀 득표수가 초기화되었습니다.`, 'info');
+                }
+            });
+        };
+
+        window.confirmDeleteTeam = function(teamId) {
+            const team = appState.teams.find(t => t.id === teamId);
+            if (!team) return;
+
+            openModal({
+                title: '참가 팀 삭제',
+                message: `[${team.number}번] ${team.name} 팀을 목록에서 삭제하시겠습니까?\n해당 팀의 득표 데이터도 함께 삭제됩니다.`,
+                confirmText: '삭제하기',
+                isDanger: true,
+                icon: 'trash-2',
+                onConfirm: async () => {
+                    if (isCloudConnected && db && currentUser) {
+                        const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', editId);
+                        await setDoc(tRef, updatedTeam, { merge: true });
+                    } else {
+                        const idx = appState.teams.findIndex(t => t.id === editId);
+                        if (idx !== -1) appState.teams[idx] = updatedTeam;
+                        saveStateLocalFallback();
+                        broadcastLocalUpdate();
+                        renderAll();
+                    }
+                    showToast(`'${name}' 팀 정보가 수정되었습니다.`, 'success');
+                    cancelEditTeam();
+                } else {
+                    const newId = 'team-' + Date.now();
+                    const newTeam = {
+                        id: newId,
+                        number,
+                        name,
+                        song,
+                        description,
+                        graceVotes: 0,
+                        regretVotes: 0
+                    };
+                    if (isCloudConnected && db && currentUser) {
+                        const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', newId);
+                        await setDoc(tRef, newTeam);
+                    } else {
+                        appState.teams.push(newTeam);
+                        saveStateLocalFallback();
+                        broadcastLocalUpdate();
+                        renderAll();
+                    }
+                    document.getElementById('team-form').reset();
+                    showToast(`'${name}' 팀이 등록되었습니다!`, 'success');
+                }
+                    delete userVotesMap[teamId];
+                    saveUserVotesLocal();
+                    if (document.getElementById('edit-team-id').value === teamId) {
+                        cancelEditTeam();
+                    }
+                    showToast('참가 팀이 삭제되었습니다.', 'info');
+                }
+            });
+        };
+
+        window.confirmAction = function(actionType) {
+            if (actionType === 'resetAllVotes') {
+                openModal({
+                    title: '모든 팀 득표수 초기화',
+                    message: '등록된 참가 팀 목록은 유지하고, 모든 팀의 은혜받았다/아쉽다 득표수를 0으로 초기화할까요?',
+                    confirmText: '전체 득표 초기화',
+                    isDanger: true,
+                    icon: 'rotate-ccw',
+                    onConfirm: async () => {
+                        if (isCloudConnected && db && currentUser) {
+                        const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', teamId);
+                        await updateDoc(tRef, { graceVotes: 0, regretVotes: 0 });
+                    } else {
+                        team.graceVotes = 0;
+                        team.regretVotes = 0;
+                        saveStateLocalFallback();
+                        broadcastLocalUpdate();
+                        renderAll();
+                    }
+                    delete userVotesMap[teamId];
+                    saveUserVotesLocal();
+                    showToast(`'${team.name}' 팀 득표수가 초기화되었습니다.`, 'info');
+                }
+            });
+        };
+
+        window.confirmDeleteTeam = function(teamId) {
+            const team = appState.teams.find(t => t.id === teamId);
+            if (!team) return;
+
+            openModal({
+                title: '참가 팀 삭제',
+                message: `[${team.number}번] ${team.name} 팀을 목록에서 삭제하시겠습니까?\n해당 팀의 득표 데이터도 함께 삭제됩니다.`,
+                confirmText: '삭제하기',
+                isDanger: true,
+                icon: 'trash-2',
+                onConfirm: async () => {
+                    if (isCloudConnected && db && currentUser) {
+                        const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', teamId);
+                        await deleteDoc(tRef);
+                    } else {
+                        appState.teams = appState.teams.filter(t => t.id !== teamId);
+                        saveStateLocalFallback();
+                        broadcastLocalUpdate();
+                        renderAll();
+                    }
+                    delete userVotesMap[teamId];
+                    saveUserVotesLocal();
+                    if (document.getElementById('edit-team-id').value === teamId) {
+                        cancelEditTeam();
+                    }
+                    showToast('참가 팀이 삭제되었습니다.', 'info');
+                }
+            });
+        };
+
+        window.confirmAction = function(actionType) {
+            if (actionType === 'resetAllVotes') {
+                openModal({
+                    title: '모든 팀 득표수 초기화',
+                    message: '등록된 참가 팀 목록은 유지하고, 모든 팀의 은혜받았다/아쉽다 득표수를 0으로 초기화할까요?',
+                    confirmText: '전체 득표 초기화',
+                    isDanger: true,
+                    icon: 'rotate-ccw',
+                    onConfirm: async () => {
+                        if (isCloudConnected && db && currentUser) {
+                            const batch = writeBatch(db);
+                            appState.teams.forEach(t => {
+                                const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', t.id);
+                                batch.update(tRef, { graceVotes: 0, regretVotes: 0 });
+                            });
+                            await batch.commit();
+                        } else {
+                            appState.teams.forEach(t => {
+                                t.graceVotes = 0;
+                                t.regretVotes = 0;
+                            });
+                            saveStateLocalFallback();
+                            broadcastLocalUpdate();
+                            renderAll();
+                        }
+                        userVotesMap = {};
+                        saveUserVotesLocal();
+                        showToast('모든 팀의 득표수가 0으로 초기화되었습니다.', 'success');
+                    }
+                });
+            } else if (actionType === 'clearAllTeams') {
+                openModal({
+                    title: '전체 팀 목록 비우기',
+                    message: '등록된 모든 참가 팀을 삭제하고 빈 상태로 시작하시겠습니까?',
+                    confirmText: '모두 비우기',
+                    isDanger: true,
+                    icon: 'trash-2',
+                    onConfirm: async () => {
+                        if (isCloudConnected && db && currentUser) {
+                            const batch = writeBatch(db);
+                            appState.teams.forEach(t => {
+                                const tRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', t.id);
+                                batch.delete(tRef);
+                            });
+                            await batch.commit();
+                        } else {
+                            appState.teams = [];
+                            saveStateLocalFallback();
+                            broadcastLocalUpdate();
+                            renderAll();
+                        }
+                        userVotesMap = {};
+                        saveUserVotesLocal();
+                        cancelEditTeam();
+                        showToast('모든 참가 팀이 삭제되었습니다.', 'info');
+                    }
+                });
+            } else if (actionType === 'loadSample') {
+                openModal({
+                    title: '샘플 팀 데이터 불러오기',
+                    message: '현재 목록에 예시 참가 팀(3팀) 데이터를 불러오시겠습니까?',
+                    confirmText: '샘플 불러오기',
+                    icon: 'sparkles',
+                    onConfirm: async () => {
+                        if (isCloudConnected && db && currentUser) {
+                            const batch = writeBatch(db);
+                            appState.teams.forEach(t => {
+                                batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', t.id));
+                            });
+                            DEFAULT_SAMPLE_TEAMS.forEach(t => {
+                                batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', t.id), t);
+                            });
+                            await batch.commit();
+                        } else {
+                            appState.teams = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_TEAMS));
+                            saveStateLocalFallback();
+                            broadcastLocalUpdate();
+                            renderAll();
+                        }
+                        userVotesMap = {};
+                        saveUserVotesLocal();
+                        cancelEditTeam();
+                        showToast('샘플 참가 팀 데이터가 로드되었습니다.', 'success');
+                    }
+                });
+            }
+        };
+
+        window.exportDataJSON = function() {
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `찬양제_은혜아쉽다_투표결과_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('투표 데이터가 JSON 파일로 저장되었습니다.', 'success');
+        };
+
+        window.importDataJSON = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported || !Array.isArray(imported.teams)) {
+                        throw new Error('올바른 찬양제 데이터 형식이 아닙니다.');
+                    }
+                    if (isCloudConnected && db && currentUser) {
+                        const batch = writeBatch(db);
+                        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_settings', 'main');
+                        batch.set(settingsRef, { ...appState.settings, ...(imported.settings || {}) }, { merge: true });
+                        
+                        appState.teams.forEach(t => {
+                            batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', t.id));
+                        });
+                        imported.teams.forEach(t => {
+                            const tid = t.id || ('team-' + Date.now() + '-' + t.number);
+                            batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'praise_binary_teams', tid), {
+                                id: tid,
+                                number: t.number || 1,
+                                name: t.name || '',
+                                song: t.song || '',
+                                description: t.description || '',
+                                graceVotes: t.graceVotes || 0,
+                                regretVotes: t.regretVotes || 0
+                            });
+                        });
+                        await batch.commit();
+                    } else {
+                        appState.settings = { ...appState.settings, ...(imported.settings || {}) };
+                        appState.teams = imported.teams;
+                        saveStateLocalFallback();
+                        renderAll();
+                    }
+                    showToast('데이터를 성공적으로 불러왔습니다!', 'success');
+                } catch (err) {
+                    showToast('JSON 파일을 읽는 중 오류가 발생했습니다.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        };
+
+        // 커스텀 모달 & 토스트
+        function openModal({ title, message, confirmText = '확인', isDanger = false, icon = 'help-circle', onConfirm }) {
+            const modal = document.getElementById('custom-modal');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+            const iconBg = document.getElementById('modal-icon-bg');
+            const iconEl = document.getElementById('modal-icon');
+
+            titleEl.textContent = title;
+            msgEl.innerHTML = escapeHTML(message).replace(/\n/g, '<br>');
+            confirmBtn.textContent = confirmText;
+
+            if (isDanger) {
+                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-sm';
+                iconBg.className = 'w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+            } else {
+                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 transition-colors shadow-sm';
+                iconBg.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0';
+            }
+
+            iconEl.setAttribute('data-lucide', icon);
+            lucide.createIcons();
+
+            confirmBtn.onclick = () => {
+                closeModal();
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        window.closeModal = function() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-800 text-white border-emerald-700',
+                error: 'bg-rose-800 text-white border-rose-700',
+                info: 'bg-stone-800 text-white border-stone-700'
+            };
+
+            toast.className = `${styles[type] || styles.info} pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initApp();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
